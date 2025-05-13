@@ -12,11 +12,11 @@
   // === 0. Requirements ===
   if (game.paused) return ui.notifications.error("⏸️ Game is paused.");
   if (!game.modules.get("socketlib-token-mover")?.active)
-    return ui.notifications.error("❌ socketlib-token-mover not active.");
+    return ui.notifications.error("socketlib-token-mover not active.");
   if (!game.modules.get("sequencer")?.active)
-    return ui.notifications.error("❌ Sequencer not active.");
+    return ui.notifications.error("Sequencer not active.");
   if (!game.modules.get("warpgate")?.active)
-    return ui.notifications.error("❌ Warpgate not active.");
+    return ui.notifications.error("Warpgate not active.");
 
   // === 0a. Wait for socket to initialize ===
   // when disabled, it seems to work but doesn't move the target. I think there is an infinite loop where the socket waits forever
@@ -29,11 +29,11 @@
   })();
 
   if (!resolvedSocket?.callAsGM)
-    return ui.notifications.error("❌ moveTokenAsGM not available through socketlib-token-mover.");
+    return ui.notifications.error("moveTokenAsGM not available through socketlib-token-mover.");
 
   // === 1. Get target token ===
   const target = Array.from(game.user.targets)[0];
-  if (!target) return ui.notifications.warn("🎯 Please target a token to teleport.");
+  if (!target) return ui.notifications.warn("Please target a token to teleport.");
 
   const uuid = target.document.uuid;
   const icon = target.document.texture?.src ?? "icons/svg/mystery-man.svg";
@@ -48,7 +48,7 @@
   });
 
   if (!cross || cross.cancelled || cross.x === undefined) {
-    return ui.notifications.warn("❌ No teleport destination selected.");
+    return ui.notifications.warn("No teleport destination selected.");
   }
 
   // === 3. Snap to grid center ===
@@ -75,5 +75,5 @@
       .scaleToObject(1.25)
     .play();
 
-  ui.notifications.info(`✨ Teleported ${target.name}`);
+  ui.notifications.info(`Teleported ${target.name}`);
 })();
