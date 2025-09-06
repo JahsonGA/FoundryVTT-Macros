@@ -1,5 +1,7 @@
 // === Multi-Projectile Spell Handler with JB2A + Sound + Crit ===
 // Supports Magic Missile, Eldritch Blast, Scorching Ray
+// Under On Use sure before attack is rolled or after targeting complete for Magic Missile
+//! Known BUG: midi-QoL still runs after decider
 
 const actorToken = canvas.tokens.get(args[0].tokenId);
 const actor = actorToken.actor;
@@ -46,18 +48,18 @@ if (targets.length === 0) return ui.notifications.warn("Target at least one crea
 
 // Prompt user to assign projectiles to targets
 let assignments = {};
-let html = `<p>Assign ${numProjectiles} ${projectileLabel} to targets:</p>`;
+let dialogContent = `<p>Assign exactly ${numProjectiles} ${projectileLabel} to your selected targets:</p>`;
 for (let t of targets) {
-  html += `<div><label>${t.name}:</label> <input type="number" name="${t.id}" value="0" min="0" max="${numProjectiles}" /></div>`;
+  dialogContent += `<div><label>${t.name}:</label> <input type="number" name="${t.id}" value="0" min="0" max="${numProjectiles}" /></div>`;
 }
 
 await Dialog.prompt({
   title: `Assign ${projectileLabel}`,
-  content: html,
+  content: dialogContent,
   label: "Cast",
-  callback: html => {
+  callback: dialogHtml => {
     for (let t of targets) {
-      const count = parseInt(html.find(`[name="${t.id}"]`).val()) || 0;
+      const count = parseInt(dialogHtml.find(`[name="${t.id}"]`).val()) || 0;
       if (count > 0) assignments[t.id] = count;
     }
   }
