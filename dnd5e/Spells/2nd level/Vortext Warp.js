@@ -1,20 +1,26 @@
 /**
  * VORTEX WARP (ItemMacro version)
  * - Teleports allies directly
- * - Enemies get CON save to resist
- * - Shows 90ft range briefly
- * - Requires: Midi-QOL, Sequencer, JB2A, SocketLib, PSFX
- * - automatomation mod needs to be turned off or there will be two effects
- * - NOTE if target passes save then caster teleports.
+ * - Enemies get a CON save to resist; on a failed save they are teleported
+ * - With no other target, the caster is teleported
+ * - Shows the 90 ft range while you choose the destination
+ * - Requires: Midi-QOL, Sequencer, JB2A, SocketLib, SocketLib Token Mover (1.1 or later)
+ * - Optional: PSFX for the sound
+ * - Turn off Automated Animations for this spell, or the effect plays twice
+ *
+ * SETUP: Item Macro on the Vortex Warp spell, Midi-QOL On Use: "After Saving Throws".
  */
 
+const mover = game.modules.get("socketlib-token-mover")?.api;
+if (!mover) return ui.notifications.error("Vortex Warp needs SocketLib Token Mover 1.1 or later.");
+
 const casterToken = canvas.tokens.get(args[0]?.tokenId);
-const item = args[0]?.item;
+if (!casterToken) return;
 
 // === Determine teleport target ===
 let target = Array.from(args[0].failedSaves || [])[0];
 
-// If no failed enemy, check for allies or default to caster
+// If no enemy failed, an ally target is teleported; an enemy that saved is not
 if (!target && args[0].targets?.size > 0) {
   const possible = Array.from(args[0].targets)[0];
   const isAlly = possible.document?.disposition === casterToken.document.disposition;
@@ -28,58 +34,30 @@ if (!target && args[0].targets?.size > 0) {
 
 if (!target) {
   target = casterToken;
-  ui.notifications.info("No target selected — teleporting the caster.");
+  ui.notifications.info("No target selected, so the caster is teleported.");
 }
 
-// Normalize: ensure target is a Token
-if (!(target instanceof Token)) {
-  target = canvas.tokens.get(target.id);
-}
+// Midi can pass a TokenDocument; we need the Token on the canvas
+target = target.object ?? canvas.tokens.get(target.id) ?? target;
 
 // === RANGE CHECK ===
-const distance = canvas.grid.measureDistance(casterToken, target);
+const distance = canvas.grid.measurePath([casterToken.center, target.center]).distance;
 if (distance > 90) {
   return ui.notifications.warn(`${target.name} is out of range (90 ft).`);
 }
 
-// === RANGE TEMPLATE (90ft) ===
-const rangeTemplateData = {
-  t: "circle",
-  user: game.user.id,
-  x: casterToken.center.x,
-  y: casterToken.center.y,
-  distance: 90,
-  direction: 0,
-  angle: 360,
-  borderColor: "#781276",
-  flags: { vortexWarp: true },
-};
-
-const templateDoc = await canvas.scene.createEmbeddedDocuments("MeasuredTemplate", [rangeTemplateData]);
-const templateId = templateDoc[0]?.id;
-
-setTimeout(() => {
-  if (templateId) canvas.scene.deleteEmbeddedDocuments("MeasuredTemplate", [templateId]);
-}, 2500);
-
-// === CROSSHAIR DESTINATION ===
-const cross = await warpgate.crosshairs.show({
-  size: 1,
-  label: "Vortex Warp Destination",
-  tag: "vortex-warp-destination",
-  drawIcon: true,
-  icon: target?.document?.texture?.src ?? "icons/magic/air/air-burst-spiral-purple.webp"
+// === CHOOSE DESTINATION (within 90 ft of the caster) ===
+const spot = await mover.pickLocation({
+  origin: casterToken.center,
+  range: 90,
+  size: target.document.width,
+  icon: target.document.texture?.src ?? "icons/magic/air/air-burst-spiral-purple.webp",
+  label: "Vortex Warp destination"
 });
-
-if (!cross?.x || !cross?.y) return ui.notifications.error("No destination selected.");
-
-// === GRID SNAPPING ===
-const gridSize = canvas.grid.size;
-const snapped = canvas.grid.getSnappedPosition(cross.x, cross.y, 1);
-snapped.x -= (target.document.width * gridSize)+1 / 2;
-snapped.y -= (target.document.height * gridSize)+1 / 2;
+if (!spot) return ui.notifications.warn("No destination selected.");
 
 // === ANIMATION, SOUND, AND MOVE ===
+const sound = "modules/psfx/library/weapon-swooshes/necrotic/v1/group01/meleeattack-swoosh-magicaleffect-group01-necrotic-00.ogg";
 await new Sequence()
   .effect()
     .file("jb2a.misty_step.01")
@@ -88,22 +66,17 @@ await new Sequence()
     .scaleToObject(1.25)
   .thenDo(async () => {
     await Sequencer.Helpers.wait(350);
-    game.modules.get("socketlib-token-mover")?.tokenMoverSocket.executeAsGM(
-      "moveTokenAsGM",
-      target.document?.uuid ?? target.uuid,
-      snapped.x,
-      snapped.y
-    );
+    await mover.moveToken(target, spot);
   })
   .effect()
     .file("jb2a.misty_step.02")
     .tint("#781276")
-    .atLocation({ x: cross.x, y: cross.y })
+    .atLocation(spot)
     .scaleToObject(1.25)
   .sound()
-        .file("modules/psfx/library/weapon-swooshes/necrotic/v1/group01/meleeattack-swoosh-magicaleffect-group01-necrotic-00.ogg")
-        .volume(0.8)
-        .playIf("modules/psfx/library/weapon-swooshes/necrotic/v1/group01/meleeattack-swoosh-magicaleffect-group01-necrotic-00.ogg")
+    .file(sound)
+    .volume(0.8)
+    .playIf(() => game.modules.get("psfx")?.active)
   .play();
 
 ui.notifications.info(`${target.name} has been teleported.`);

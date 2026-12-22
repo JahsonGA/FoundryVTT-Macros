@@ -8,7 +8,7 @@ const token = canvas.tokens.get(args[0].tokenId);
 const actor = token.actor;
 
 // Roll 1d8 for wild magic effect
-const roll = await new Roll("1d8").roll({ async: true });
+const roll = await new Roll("1d8").evaluate();
 await game.dice3d?.showForRoll(roll);
 const effectIndex = roll.total;
 
@@ -28,26 +28,30 @@ switch (effectIndex) {
 
   case 2:
     chat("You teleport up to 30 feet to an unoccupied space you can see.");
-    const crosshairs = await warpgate.crosshairs.show({
-      size: 1,
-      icon: token.document.texture.src,
-      label: "Wild Magic Teleport"
-    });
-    if (crosshairs?.x && crosshairs?.y) {
-      await token.document.update({ x: crosshairs.x, y: crosshairs.y });
+    const mover = game.modules.get("socketlib-token-mover")?.api;
+    if (!mover) {
+      ui.notifications.warn("Teleport needs SocketLib Token Mover 1.1 or later.");
+      break;
     }
+    const spot = await mover.pickLocation({
+      origin: token.center,
+      range: 30,
+      size: token.document.width,
+      icon: token.document.texture.src,
+      label: "Wild Magic teleport"
+    });
+    if (spot) await mover.moveToken(token, spot);
     break;
 
   case 3:
     chat("A spirit appears within 5 ft. Once per turn, one creature you choose gains advantage on attack rolls.");
-    // Could spawn a token using warpgate as a spirit
     break;
 
   case 4:
     chat("Magic infuses your weapons. They deal +1 force damage.");
     await actor.createEmbeddedDocuments("ActiveEffect", [{
-      label: "Wild Magic Weapon Buff",
-      icon: "icons/magic/fire/elemental-blade-fire.webp",
+      name: "Wild Magic Weapon Buff",
+      img: "icons/magic/fire/elemental-blade-fire.webp",
       origin: args[0].itemUuid,
       duration: { rounds: 10 },
       changes: [
@@ -75,8 +79,8 @@ switch (effectIndex) {
   case 8:
     chat("Fey spirits surround you. You have <strong>advantage on Charisma checks</strong> until rage ends.");
     await actor.createEmbeddedDocuments("ActiveEffect", [{
-      label: "Fey Advantage",
-      icon: "icons/magic/control/fear-fright-monster-purple.webp",
+      name: "Fey Advantage",
+      img: "icons/magic/control/fear-fright-monster-purple.webp",
       origin: args[0].itemUuid,
       duration: { rounds: 10 },
       changes: [
