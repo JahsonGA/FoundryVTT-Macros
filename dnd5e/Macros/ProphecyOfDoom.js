@@ -31,7 +31,7 @@ const CURSES = [
       { key: "attack", type: "dnd5e.advantage", value: "-1" },
       { key: "system.skills.prc.roll.mode", type: "add", value: "-1" }
     ] },
-  { name: "Eldritch: Unsure", description: "Can't move or take reactions.",
+  { name: "Eldritch: Unsure", statuses: ["noReactions"], description: "Can't move or take reactions.",
     changes: ["walk", "fly", "swim", "climb", "burrow"].map(m => ({ key: `system.attributes.movement.speeds.${m}`, type: "override", value: "0" })) },
   { name: "Eldritch: Reckless", description: "Advantage on its attack rolls, and attack rolls against it have advantage.",
     changes: [{ key: "attack", type: "dnd5e.advantage", value: "1" }] },
