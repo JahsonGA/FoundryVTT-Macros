@@ -1,35 +1,21 @@
 // Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
 {
-// Macro to filter out goblinoid and specific named targets from AOE effects
-// Usage: Select targets, then run this macro before applying AOE damage/effects
-// Note this item macro needs to apply for damage rolls start.
+// === Ignore Allies in an Area ===
+// Target everything in an area spell, then run this macro before rolling its damage or saves.
+// It untargets goblinoids and the creatures named below, so they aren't caught.
+// Edit the two lists to suit your party. No other modules needed.
 
-const actor = canvas.tokens.get(args[0].tokenId).actor;
-const item = args[0].item;
+const excludedSubtypes = ["goblinoid"];   // creature subtypes to leave out
+const excludedNames = ["Worg", "Ogre"];   // token names to leave out
 
-const excludedTypes = ["goblinoid"];        // Add other subtypes if needed   
-const excludedNames = ["Worg", "Ogre"];     // Add specific names to exclude
+const kept = [...game.user.targets].filter(target => {
+  const details = target.actor?.system.details ?? {};
+  const subtype = String(details.type?.subtype ?? "").toLowerCase();
+  const race = String(details.race?.name ?? details.race ?? "").toLowerCase();
+  const skip = excludedSubtypes.some(s => subtype.includes(s)) || race.includes("goblin") || excludedNames.includes(target.name);
+  if (skip) console.log(`Ignore Allies: leaving out ${target.name}.`);
+  return !skip;
+});
 
-const filteredTargets = new Set();
-
-for (let token of game.user.targets) {
-  const type = token.actor.system.details?.type?.value?.toLowerCase() ?? "";
-  const subtype = token.actor.system.details?.type?.subtype?.toLowerCase() ?? "";
-  const race = token.actor.system.details?.race?.toLowerCase() ?? "";
-  const name = token.name;
-
-  // Exclude if subtype or race matches goblinoid
-  if (
-    excludedTypes.includes(subtype) ||
-    race.includes("goblin") ||
-    excludedNames.includes(name)
-  ) {
-    console.log(`Skipping ${name} — excluded due to subtype or name.`);
-    continue;
-  }
-
-  filteredTargets.add(token);
-}
-
-canvas.tokens.setTargets([...filteredTargets].map(t => t.id));
+canvas.tokens.setTargets(kept.map(t => t.id));
 }

@@ -1,78 +1,68 @@
 // Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
 {
-// === Ice Knife AoE Macro ===
-// Modified from Crymic | Cleaned & v11-safe
-async function wait(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+// === Ice Knife ===
+// Select your token, target one creature within 60 feet, and run this macro.
+// Casts Ice Knife from your spell list (choose the slot in dnd5e's dialog), makes the ranged
+// spell attack, and on a hit rolls the 1d10 piercing damage. Hit or miss, the shard explodes:
+// every creature within 5 feet of the target, the target included, gets the Dexterity save
+// card for 2d6 cold damage, plus 1d6 for each slot level above 1st.
+// Saves and damage use dnd5e's chat cards: each creature's owner (or the GM) clicks the save
+// button, then apply the cold damage from the damage card.
+// Uses the Ice Knife spell from dnd5e's spell compendium (an attack and a save activity).
+// No other modules needed.
+
+const casterToken = (typeof token !== "undefined" ? token : null) ?? canvas.tokens.controlled[0];
+if (!casterToken?.actor) return ui.notifications.warn("Select your token first.");
+const caster = casterToken.actor;
+
+const spell = caster.items.find(i => i.type === "spell" && i.name === "Ice Knife");
+if (!spell) return ui.notifications.warn(`${caster.name} doesn't have Ice Knife.`);
+const attackActivity = spell.system.activities.find(a => a.type === "attack");
+const saveActivity = spell.system.activities.find(a => a.type === "save");
+if (!attackActivity || !saveActivity) {
+  return ui.notifications.warn("This Ice Knife needs an attack activity and a save activity, as dnd5e's own spell has.");
 }
 
-// Validate args
-if (!args[0]?.targets || args[0].targets.length === 0) {
-  ui.notifications.warn("No valid Ice Knife target found.");
-  return;
+const targets = [...game.user.targets];
+if (targets.length !== 1) return ui.notifications.warn("Target exactly one creature.");
+const [target] = targets;
+const range = spell.system.range?.value || 60;
+if (canvas.grid.measurePath([casterToken.center, target.center]).distance > range + 0.01) {
+  return ui.notifications.warn(`Ice Knife has a range of ${range} feet.`);
 }
 
-const caster = game.actors.get(args[0].actor._id);
-const item = args[0].item;
-const token = canvas.tokens.get(args[0].tokenId);
-const spellLevel = Number(args[0].spellLevel ?? 1);
-const dc = caster.system.attributes.spelldc ?? 13;
-const aoeDamage = spellLevel + 1; // 2d6 at level 1
+// Cast the spell: dnd5e asks for the slot and uses it.
+const cast = await attackActivity.use({ subsequentActions: false }, { configure: true }, { create: true });
+if (!cast) return;
+const level = cast.message?.system?.level ?? spell.system.level;
+const scaling = Math.max(0, level - spell.system.level);
 
-const targetToken = canvas.tokens.get(args[0].targets[0]._id);
-if (!targetToken) return;
+const [attack] = (await attackActivity.rollAttack({}, { configure: false }, { create: true })) ?? [];
+if (!attack) return;
+if (attack.isSuccess && !attack.isFumble) {
+  await attackActivity.rollDamage({ isCritical: attack.isCritical }, { configure: false }, { create: true });
+}
 
-const damageRoll = await new Roll(`${aoeDamage}d6`).evaluate();
-await game.dice3d?.showForRoll(damageRoll);
-
-// Build AoE target list (within 5 ft = 1 grid space = 9.5 units)
-const radius = 9.5;
-const targetsInAoE = canvas.tokens.placeables.filter(t => {
-  return canvas.grid.measurePath([targetToken.center, t.center]).distance <= radius;
+// The explosion: everyone within 5 feet of the target, allowing for creature size.
+const reachOf = t => (Math.max(t.document.width, t.document.height) - 1) * canvas.dimensions.distance / 2;
+const caught = canvas.tokens.placeables.filter(t => {
+  if (!t.actor || t.document.hidden) return false;
+  if (t === target) return true;
+  const gap = canvas.grid.measurePath([target.center, t.center]).distance - reachOf(target) - reachOf(t);
+  return gap <= 5 + 0.01;
 });
 
-// Save + damage loop
-const hitTargets = [];
-const resultHTML = [];
-
-for (const t of targetsInAoE) {
-  const [save] = (await t.actor.rollSavingThrow({ ability: "dex" }, { configure: false }, { create: false })) ?? [];
-  const passed = (save?.total ?? 0) >= dc;
-  if (!passed) hitTargets.push(t);
-
-  resultHTML.push(`
-    <div class="midi-qol-flex-container">
-      <div class="midi-qol-target-npc midi-qol-target-name">${t.name}</div>
-      <div>${passed ? "saves" : "fails"} with ${save.total}</div>
-      <div><img src="${t.document.texture.src}" width="30" height="30" style="border:0px"></div>
-    </div>
-  `);
-}
-
-// Apply Cold Damage to failed saves
-new MidiQOL.DamageOnlyWorkflow(
-  caster,
-  token,
-  damageRoll.total,
-  "cold",
-  hitTargets,
-  damageRoll,
-  {
-    flavor: `${item.name} - Ice Knife Explosion (Cold)`,
-    itemCardId: args[0].itemCardId ?? "new",
-    itemData: item,
-  }
-);
-
-// Display results
-await wait(500);
-const chatMessage = game.messages.get(args[0].itemCardId);
-if (chatMessage) {
-  const html = foundry.utils.duplicate(chatMessage.content);
-  const updateHTML = html.replace(
-    '<div class="midi-qol-hits-display"><div class="end-midi-qol-hits-display"></div></div>',
-    `<div class="midi-qol-hits-display"><div class="end-midi-qol-hits-display">${resultHTML.join("")}</div></div>`
+const before = [...game.user.targets].map(t => t.id);
+try {
+  canvas.tokens.setTargets(caught.map(t => t.id));
+  await saveActivity.use(
+    // No template to place: the creatures caught are already targeted.
+    { consume: false, scaling, subsequentActions: false, create: { measuredTemplate: false } },
+    { configure: false },
+    { create: true }
   );
-  await chatMessage.update({ content: updateHTML });
+  await saveActivity.rollDamage({ scaling }, { configure: false }, { create: true });
+} finally {
+  canvas.tokens.setTargets(before);
 }
 }

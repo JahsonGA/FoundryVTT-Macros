@@ -1,42 +1,37 @@
 // Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
 {
-// === Goodberry Macro (Prebuilt Item, Scales with Spell Level) ===
+// === Goodberry ===
+// Select the token of the creature that gets the berries, and run this macro after casting.
+// Adds 10 Goodberries from the world item "Goodberry (Expires in 24h)" (import it from this
+// repo's items folder). Each one heals 1 hit point when eaten; dnd5e's own heal activity on
+// the item does that. The berries are marked with the in-game time they spoil, and running
+// this macro again removes that creature's spoiled berries first.
+// No other modules needed.
 
-const actorToken = canvas.tokens.controlled[0];
-if (!actorToken) return ui.notifications.warn("Select a token to receive the Goodberries.");
+const holder = (typeof token !== "undefined" ? token : null) ?? canvas.tokens.controlled[0];
+if (!holder?.actor) return ui.notifications.warn("Select a token to receive the Goodberries.");
+const owner = holder.actor;
 
-const actor = actorToken.actor;
-const spellLevel = args[0]?.workflow?.castData?.castLevel ?? 1;
 const berryName = "Goodberry (Expires in 24h)";
-const berryQuantity = 10 * spellLevel;
-
-// Pull from world items
 const worldItem = game.items.getName(berryName);
-if (!worldItem) return ui.notifications.error(`Could not find item: ${berryName} in world items.`);
+if (!worldItem) return ui.notifications.error(`Could not find the world item "${berryName}".`);
 
-// Duplicate the item
-const berryData = foundry.utils.duplicate(worldItem.toObject());
-berryData.system.quantity = berryQuantity;
+const now = game.time.worldTime;
+const spoiled = owner.items.filter(i => {
+  const at = i.getFlag("world", "goodberrySpoilsAt");
+  return Number.isFinite(at) && at <= now;
+});
+if (spoiled.length) await owner.deleteEmbeddedDocuments("Item", spoiled.map(i => i.id));
 
-// Set expiration via Foundry core flag (24 in-game hours)
-const expireAt = foundry.time.worldTime + (60 * 60 * 24);
-berryData.flags = berryData.flags || {};
-berryData.flags.core = berryData.flags.core || {};
-berryData.flags.core.deleteAtTime = expireAt;
+const berryData = worldItem.toObject();
+delete berryData._id;
+berryData.system.quantity = 10;
+foundry.utils.setProperty(berryData, "flags.world.goodberrySpoilsAt", now + 24 * 60 * 60);
+await owner.createEmbeddedDocuments("Item", [berryData]);
 
-// Ensure Midi-QOL and ItemMacro triggers are intact
-berryData.flags["midi-qol"] = berryData.flags["midi-qol"] || {};
-berryData.flags["midi-qol"].onUseMacroName = "ItemMacro";
-
-berryData.flags["itemacro"] = berryData.flags["itemacro"] || {};
-berryData.flags["itemacro"].macro = berryData.flags["itemacro"].macro || "";
-
-// Add item to actor
-const [created] = await actor.createEmbeddedDocuments("Item", [berryData]);
-
-// Chat message
-ChatMessage.create({
-  speaker: ChatMessage.getSpeaker({ actor }),
-  content: `${actor.name} conjures <b>${berryQuantity} Goodberries</b>. Each heals 1 HP and counts as food and water. They spoil after 24 in-game hours.`
+await ChatMessage.create({
+  speaker: ChatMessage.getSpeaker({ token: holder.document }),
+  content: `<p>${foundry.utils.escapeHTML(owner.name)} receives <strong>10 Goodberries</strong>. Each heals 1 hit point and counts as a day's food. They spoil after 24 in-game hours.`
+    + (spoiled.length ? ` (${spoiled.length} spoiled batch${spoiled.length > 1 ? "es" : ""} removed.)` : "") + `</p>`
 });
 }
