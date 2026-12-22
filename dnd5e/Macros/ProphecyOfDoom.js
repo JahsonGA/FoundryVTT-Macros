@@ -73,7 +73,7 @@ const effectTable = [
 for (let targetToken of failedTargets) {
   const targetActor = targetToken.actor;
 
-  const roll = await new Roll("1d8").roll({ async: true });
+  const roll = await new Roll("1d8").evaluate();
   await game.dice3d?.showForRoll(roll);
 
   const effectData = effectTable[roll.total - 1];
@@ -81,8 +81,8 @@ for (let targetToken of failedTargets) {
 
   // Build Active Effect
   const effect = {
-    label: effectData.label,
-    icon: "icons/magic/death/hand-zombie-undead-green.webp",
+    name: effectData.label,
+    img: "icons/magic/death/hand-zombie-undead-green.webp",
     origin: lastArg.itemUuid,
     duration: {
       rounds: 10,
@@ -90,7 +90,7 @@ for (let targetToken of failedTargets) {
       startTime: game.time.worldTime
     },
     changes: effectData.changes,
-    flags: mergeObject({
+    flags: foundry.utils.mergeObject({
       dae: {
         macroRepeat: "endEveryTurn",
         stackable: false

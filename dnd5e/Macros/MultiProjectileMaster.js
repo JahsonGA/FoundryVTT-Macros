@@ -1,3 +1,5 @@
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
 // === Multi-Projectile Spell Dispatcher (Manual Trigger) ===
 // Supports: Magic Missile, Eldritch Blast, Scorching Ray
 // Animates projectiles and delegates each one to Midi-QOL per target
@@ -90,4 +92,5 @@ for (let [targetId, count] of Object.entries(assignments)) {
     const itemClone = new CONFIG.Item.documentClass(foundry.utils.duplicate(item), { parent: actor });
     await itemClone.use({ targetUuids: [target.document.uuid], configureDialog: false });
   }
+}
 }

@@ -1,3 +1,5 @@
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
 // === Great Weapon Fighting Style Macro ===
 // Triggers on weapon damage; rerolls 1s and 2s on damage dice for 2H weapons
 // Attach to Global DamageBonus or as ItemMacro on the Great Weapon Fighting feature
@@ -33,3 +35,4 @@ return {
   damageParts: newDamage,
   flavor: "Great Weapon Fighting reroll applied"
 };
+}

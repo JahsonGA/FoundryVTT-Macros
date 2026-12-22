@@ -1,3 +1,5 @@
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
 // === Wild Magic Barbarian Rage Surge ===
 // Triggers a random magical effect when the barbarian enters rage.
 // Should be called as an OnUse macro tied to the "Rage" feature.
@@ -88,4 +90,5 @@ switch (effectIndex) {
       ]
     }]);
     break;
+}
 }

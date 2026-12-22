@@ -21,9 +21,10 @@ if (!casterToken) return;
 let target = Array.from(args[0].failedSaves || [])[0];
 
 // If no enemy failed, an ally target is teleported; an enemy that saved is not
-if (!target && args[0].targets?.size > 0) {
-  const possible = Array.from(args[0].targets)[0];
-  const isAlly = possible.document?.disposition === casterToken.document.disposition;
+const targets = Array.from(args[0].targets || []);
+if (!target && targets.length > 0) {
+  const possible = targets[0];
+  const isAlly = (possible.document ?? possible).disposition === casterToken.document.disposition;
   if (isAlly) {
     target = possible;
   } else {

@@ -1,3 +1,5 @@
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
 // === Ice Knife AoE Macro ===
 // Modified from Crymic | Cleaned & v11-safe
 async function wait(ms) {
@@ -20,13 +22,13 @@ const aoeDamage = spellLevel + 1; // 2d6 at level 1
 const targetToken = canvas.tokens.get(args[0].targets[0]._id);
 if (!targetToken) return;
 
-const damageRoll = await new Roll(`${aoeDamage}d6`).roll({ async: true });
+const damageRoll = await new Roll(`${aoeDamage}d6`).evaluate();
 await game.dice3d?.showForRoll(damageRoll);
 
 // Build AoE target list (within 5 ft = 1 grid space = 9.5 units)
 const radius = 9.5;
 const targetsInAoE = canvas.tokens.placeables.filter(t => {
-  return canvas.grid.measureDistance(targetToken.center, t.center) <= radius;
+  return canvas.grid.measurePath([targetToken.center, t.center]).distance <= radius;
 });
 
 // Save + damage loop
@@ -34,8 +36,8 @@ const hitTargets = [];
 const resultHTML = [];
 
 for (const t of targetsInAoE) {
-  const save = await t.actor.rollAbilitySave("dex", { chatMessage: false, fastForward: true });
-  const passed = save.total >= dc;
+  const [save] = (await t.actor.rollSavingThrow({ ability: "dex" }, { configure: false }, { create: false })) ?? [];
+  const passed = (save?.total ?? 0) >= dc;
   if (!passed) hitTargets.push(t);
 
   resultHTML.push(`
@@ -66,10 +68,11 @@ new MidiQOL.DamageOnlyWorkflow(
 await wait(500);
 const chatMessage = game.messages.get(args[0].itemCardId);
 if (chatMessage) {
-  const html = duplicate(chatMessage.content);
+  const html = foundry.utils.duplicate(chatMessage.content);
   const updateHTML = html.replace(
     '<div class="midi-qol-hits-display"><div class="end-midi-qol-hits-display"></div></div>',
     `<div class="midi-qol-hits-display"><div class="end-midi-qol-hits-display">${resultHTML.join("")}</div></div>`
   );
   await chatMessage.update({ content: updateHTML });
+}
 }

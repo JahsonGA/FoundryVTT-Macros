@@ -14,21 +14,22 @@ const target = Array.from(args[0].targets ?? [])[0];
 if (!target) return ui.notifications.warn("No target selected.");
 
 const saveDC = casterActor.system.attributes.spelldc ?? 15;
-const save = await target.actor.rollAbilitySave("wis", { flavor: "Eldritch Contagion - Wisdom Save" });
+const [save] = (await target.actor.rollSavingThrow({ ability: "wis" }, { configure: false })) ?? [];
+if (!save) return;
 if (save.total >= saveDC) {
   ui.notifications.info(`${target.name} resisted the Eldritch Contagion.`);
   return;
 }
 
 // === Roll on the Eldritch Table ===
-const roll = await new Roll("1d8").roll({ async: true });
+const roll = await new Roll("1d8").evaluate();
 await game.dice3d?.showForRoll(roll);
 const effectIndex = roll.total;
 
 // === Base effect data ===
 const baseEffect = {
-  label: "Eldritch Contagion",
-  icon: "modules/dnd5e-classes/Images/Cleric/Contagion_5e.webp",
+  name: "Eldritch Contagion",
+  img: "modules/dnd5e-classes/Images/Cleric/Contagion_5e.webp",
   origin: lastArg.itemUuid,
   duration: {
     rounds: 10,

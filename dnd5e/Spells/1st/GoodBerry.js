@@ -1,3 +1,5 @@
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
 // === Goodberry Macro (Prebuilt Item, Scales with Spell Level) ===
 
 const actorToken = canvas.tokens.controlled[0];
@@ -13,7 +15,7 @@ const worldItem = game.items.getName(berryName);
 if (!worldItem) return ui.notifications.error(`Could not find item: ${berryName} in world items.`);
 
 // Duplicate the item
-const berryData = duplicate(worldItem.toObject());
+const berryData = foundry.utils.duplicate(worldItem.toObject());
 berryData.system.quantity = berryQuantity;
 
 // Set expiration via Foundry core flag (24 in-game hours)
@@ -37,3 +39,4 @@ ChatMessage.create({
   speaker: ChatMessage.getSpeaker({ actor }),
   content: `${actor.name} conjures <b>${berryQuantity} Goodberries</b>. Each heals 1 HP and counts as food and water. They spoil after 24 in-game hours.`
 });
+}

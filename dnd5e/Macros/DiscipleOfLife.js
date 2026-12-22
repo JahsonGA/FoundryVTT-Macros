@@ -1,3 +1,5 @@
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
 // === Disciple of Life: Applies bonus healing (2 + spell level) ===
 // Works for all healing spells, even those without dice rolls
 // Requires Midi-QOL
@@ -51,4 +53,5 @@ for (const target of targets) {
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `<b>${actor.name}</b>'s <i>Disciple of Life</i> restores <b>${bonusHealing}</b> HP to <b>${target.name}</b>!`
   });
+}
 }

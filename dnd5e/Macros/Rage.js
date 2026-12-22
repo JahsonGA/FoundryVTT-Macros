@@ -1,3 +1,5 @@
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
 // === Rage Damage Bonus Macro ===
 // Adds +2 bonus to melee weapon damage rolls while raging
 // Attach as ItemMacro to the Rage class feature or rage item activation
@@ -25,3 +27,4 @@ return {
   damageRoll: "2",
   flavor: "Rage Damage Bonus"
 };
+}

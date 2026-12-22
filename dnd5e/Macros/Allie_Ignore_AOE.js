@@ -1,3 +1,5 @@
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
 // Macro to filter out goblinoid and specific named targets from AOE effects
 // Usage: Select targets, then run this macro before applying AOE damage/effects
 // Note this item macro needs to apply for damage rolls start.
@@ -29,4 +31,5 @@ for (let token of game.user.targets) {
   filteredTargets.add(token);
 }
 
-game.user.updateTokenTargets([...filteredTargets].map(t => t.id));
+canvas.tokens.setTargets([...filteredTargets].map(t => t.id));
+}

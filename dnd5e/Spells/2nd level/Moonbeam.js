@@ -15,7 +15,7 @@ Hooks.on("updateToken", async (doc, changes, options, userId) => {
   if (!moonbeamTemplate) return;
 
   // Measure distance from Moonbeam center to moved token
-  const dist = canvas.grid.measureDistance(token.center, moonbeamTemplate.center);
+  const dist = canvas.grid.measurePath([token.center, moonbeamTemplate.center]).distance;
   if (dist > 5) return; // Not inside Moonbeam
 
   // === Moonbeam triggered! Launch Midi-QOL damage workflow ===

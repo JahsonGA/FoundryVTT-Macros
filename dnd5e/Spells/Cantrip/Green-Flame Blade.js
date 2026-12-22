@@ -38,7 +38,7 @@ new Dialog({
 
         const mod = actorD.system.abilities.int.mod; // or change to your spellcasting mod
         const formula = `${cantripDice - 1}d8 + ${mod}`;
-        const damageRoll = await new Roll(formula).roll({ async: true });
+        const damageRoll = await new Roll(formula).evaluate();
         await game.dice3d?.showForRoll(damageRoll);
 
         new MidiQOL.DamageOnlyWorkflow(

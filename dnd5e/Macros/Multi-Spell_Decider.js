@@ -1,3 +1,5 @@
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
 // === Multi-Projectile Spell Handler with JB2A + Sound + Crit ===
 // Supports Magic Missile, Eldritch Blast, Scorching Ray
 // Under On Use sure before attack is rolled or after targeting complete for Magic Missile
@@ -81,7 +83,7 @@ for (let [targetId, count] of Object.entries(assignments)) {
       // Auto-hit spells like Magic Missile
       const formula = item.system.damage.parts[0][0];
       const damageType = item.system.damage.parts[0][1];
-      const roll = await new Roll(formula).roll({ async: true });
+      const roll = await new Roll(formula).evaluate();
       await game.dice3d?.showForRoll(roll);
       await MidiQOL.applyTokenDamage(
         [{ damage: roll.total, type: damageType }],
@@ -97,7 +99,7 @@ for (let [targetId, count] of Object.entries(assignments)) {
       const bonus = actor.system.bonuses?.rsak?.attack ?? 0;
       const totalBonus = spellMod + prof + Number(bonus);
 
-      const attackRoll = await new Roll(`1d20 + ${totalBonus}`).roll({ async: true });
+      const attackRoll = await new Roll(`1d20 + ${totalBonus}`).evaluate();
       await game.dice3d?.showForRoll(attackRoll);
       const isCrit = attackRoll.terms[0]?.results?.[0]?.result === 20;
       const attackTotal = attackRoll.total;
@@ -124,7 +126,7 @@ for (let [targetId, count] of Object.entries(assignments)) {
           }
         }
 
-        const dmgRoll = await new Roll(finalFormula).roll({ async: true });
+        const dmgRoll = await new Roll(finalFormula).evaluate();
         await game.dice3d?.showForRoll(dmgRoll);
         await MidiQOL.applyTokenDamage(
           [{ damage: dmgRoll.total, type: type }],
@@ -148,4 +150,5 @@ for (let [targetId, count] of Object.entries(assignments)) {
         .playIf(soundFile) // Only try to play if valid
       .play();
   }
+}
 }

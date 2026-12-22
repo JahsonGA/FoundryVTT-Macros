@@ -1,3 +1,5 @@
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
 // === Healing Spirit Summoning Macro ===
 // Spawns a healing spirit token that heals creatures starting/entering its aura
 // Modules: SocketLib Token Mover (1.1 or later), Active Auras, DAE, Midi-QOL
@@ -90,3 +92,4 @@ Hooks.once("updateCombat", async (combat, changed) => {
     ui.notifications.info("Healing Spirit has expired (no uses left).");
   }
 });
+}
