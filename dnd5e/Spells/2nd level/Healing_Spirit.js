@@ -1,20 +1,25 @@
 // === Healing Spirit Summoning Macro ===
 // Spawns a healing spirit token that heals creatures starting/entering its aura
-// Modules: Warpgate, Active Auras, DAE, Midi-QOL
+// Modules: SocketLib Token Mover (1.1 or later), Active Auras, DAE, Midi-QOL
+// Needs an actor named "Healing Spirit" in the world (it is placed as a token)
+
+const mover = game.modules.get("socketlib-token-mover")?.api;
+if (!mover) return ui.notifications.error("Healing Spirit needs SocketLib Token Mover 1.1 or later.");
 
 const caster = canvas.tokens.get(args[0].tokenId);
 const item = args[0].item;
 const spellLevel = args[0].spellLevel;
-const spellMod = caster.actor.system.abilities[actor.system.attributes.spellcasting].mod;
+const spellMod = caster.actor.system.abilities[caster.actor.system.attributes.spellcasting].mod;
 const maxUses = 1 + spellMod;
 const summonName = "Healing Spirit";
+const spiritActor = game.actors.getName(summonName);
+if (!spiritActor) return ui.notifications.error(`Create an actor named "${summonName}" first.`);
 
 // Store remaining uses
 await DAE.setFlag(caster.actor, "healingSpiritUses", maxUses);
 
 // === Spawn Token ===
-const updates = {
-  token: {
+const tokenData = {
     name: summonName,
     disposition: 1,
     vision: false,
@@ -31,36 +36,38 @@ const updates = {
         auraName: "Healing Spirit Aura",
         customCheck: `
           // Prevent multiple heals per turn
-          const alreadyHealed = getProperty(actor, "flags.healingSpiritLastRound") === game.combat?.round;
+          const alreadyHealed = foundry.utils.getProperty(actor, "flags.world.healingSpiritLastRound") === game.combat?.round;
           return !alreadyHealed;
         `
       }
     }
-  },
-  actor: {
-    name: summonName
-  }
 };
 
-const options = { controllingActor: caster.actor };
-const { spawned } = await warpgate.spawnAt(caster, summonName, updates, {}, options);
-if (!spawned || spawned.length === 0) return;
+// Choose where the spirit appears (within 60 ft of the caster)
+const spot = await mover.pickLocation({
+  origin: caster.center,
+  range: 60,
+  icon: spiritActor.prototypeToken.texture.src,
+  label: "Healing Spirit location"
+});
+if (!spot) return;
 
-const spiritToken = canvas.tokens.get(spawned[0]);
-const spiritUuid = spiritToken.document.uuid;
+const spiritUuid = await mover.spawnToken(spiritActor, spot, tokenData);
+if (!spiritUuid) return;
+const spiritToken = fromUuidSync(spiritUuid)?.object;
 
 // === Hook to apply healing ===
 Hooks.once("updateCombat", async (combat, changed) => {
   const current = canvas.tokens.get(combat.current.tokenId);
   if (!current || !spiritToken) return;
-  const dist = canvas.grid.measureDistance(current.center, spiritToken.center);
+  const dist = canvas.grid.measurePath([current.center, spiritToken.center]).distance;
   if (dist > 5) return;
 
   // Check if already healed this round
-  const lastHealed = getProperty(current.actor, "flags.healingSpiritLastRound");
+  const lastHealed = foundry.utils.getProperty(current.actor, "flags.world.healingSpiritLastRound");
   if (lastHealed === combat.round) return;
 
-  const healRoll = await new Roll(`${spellLevel}d6`).roll({ async: true });
+  const healRoll = await new Roll(`${spellLevel}d6`).evaluate();
   await game.dice3d?.showForRoll(healRoll);
   await new MidiQOL.DamageOnlyWorkflow(
     caster.actor,
@@ -75,11 +82,11 @@ Hooks.once("updateCombat", async (combat, changed) => {
   await current.actor.setFlag("world", "healingSpiritLastRound", combat.round);
 
   // Track total uses
-  let usesLeft = getProperty(caster.actor, "flags.healingSpiritUses") || 0;
+  let usesLeft = foundry.utils.getProperty(caster.actor, "flags.dae.healingSpiritUses") || 0;
   usesLeft--;
   await caster.actor.setFlag("dae", "healingSpiritUses", usesLeft);
   if (usesLeft <= 0) {
-    await warpgate.dismiss(spiritToken.id);
+    await mover.dismissToken(spiritUuid);
     ui.notifications.info("Healing Spirit has expired (no uses left).");
   }
 });
