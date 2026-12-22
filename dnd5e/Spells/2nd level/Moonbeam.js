@@ -1,50 +1,75 @@
-Hooks.on("updateToken", async (doc, changes, options, userId) => {
-  // Check if token was moved
-  const moved = "x" in changes || "y" in changes;
-  if (!moved) return;
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
+// === Moonbeam ===
+// Run it after casting Moonbeam, with the caster's token selected, or as a Midi-QOL On Use macro.
+// The first run places the beam. Running it again while you concentrate moves the beam up to 60 feet.
+// Creatures make the save when the beam appears on them, moves onto them, when they enter it,
+// and when they end their turn in it (start their turn, under the 2014 rules), once per turn.
+// The beam ends when your concentration does.
+// Needs SocketLib Token Mover 1.1 or later, and a GM logged in.
 
-  // Get the token object
-  const token = canvas.tokens.get(doc.id);
-  if (!token) return;
+const mover = game.modules.get("socketlib-token-mover")?.api;
+if (!mover?.createArea) return ui.notifications.error("Moonbeam needs SocketLib Token Mover 1.1 or later.");
 
-  // Find the Moonbeam template (adjust condition if needed)
-  const moonbeamTemplate = canvas.templates.placeables.find(t => {
-    return t.document.flags.dnd5e?.origin?.includes("Moonbeam") || t.texture?.src?.includes("moonbeam");
+const midi = args?.[0]?.tokenId ? args[0] : null;
+const casterToken = (midi ? canvas.tokens.get(midi.tokenId) : null)
+  ?? (typeof token !== "undefined" ? token : null)
+  ?? canvas.tokens.controlled[0];
+if (!casterToken?.actor) return ui.notifications.warn("Select the caster's token first.");
+const caster = casterToken.actor;
+const given = typeof item !== "undefined" ? item : null;
+const spell = (midi?.itemUuid ? await fromUuid(midi.itemUuid) : null)
+  ?? (given?.name === "Moonbeam" ? given : null)
+  ?? caster.items.getName("Moonbeam");
+if (!spell) return ui.notifications.warn(`${caster.name} doesn't have Moonbeam.`);
+
+const areaName = `Moonbeam (${caster.name})`;
+const concentration = caster.effects.find(e =>
+  e.statuses.has("concentrating") && e.getFlag("dnd5e", "item")?.id === spell.id);
+
+// Already shining: move it.
+const existing = mover.findArea(areaName);
+if (existing) {
+  const [shape] = existing.shapes;
+  const spot = await mover.pickLocation({
+    origin: { x: shape.x, y: shape.y }, range: 60, size: 2, icon: spell.img, label: "Move Moonbeam"
   });
+  if (spot) await mover.moveArea(existing.uuid, spot);
+  return;
+}
 
-  if (!moonbeamTemplate) return;
+if (!concentration && !midi) return ui.notifications.warn("Cast Moonbeam first, then run this macro.");
 
-  // Measure distance from Moonbeam center to moved token
-  const dist = canvas.grid.measureDistance(token.center, moonbeamTemplate.center);
-  if (dist > 5) return; // Not inside Moonbeam
+// Spell level, DC and damage come from the spell as cast.
+const baseLevel = spell.system.level ?? 2;
+const scaling = concentration?.getFlag("dnd5e", "scaling") ?? Math.max(0, (midi?.spellLevel ?? baseLevel) - baseLevel);
+const activity = spell.system.activities?.find(a => a.type === "save");
+const part = activity?.damage?.parts?.[0];
+const formula = part?.scaledFormula?.(scaling) || `${2 + scaling}d10`;
+const dc = activity?.save?.dc?.value ?? caster.system.attributes.spell?.dc ?? 13;
+const ability = activity?.save?.ability?.first?.() ?? [...(activity?.save?.ability ?? [])][0] ?? "con";
+const damageType = part?.types?.first?.() ?? [...(part?.types ?? [])][0] ?? "radiant";
+const modern = game.settings.get("dnd5e", "rulesVersion") === "modern";
 
-  // === Moonbeam triggered! Launch Midi-QOL damage workflow ===
-
-  // Find caster and Moonbeam item (adjust actor name and item as needed)
-  const caster = game.actors.getName("Druid")?.getActiveTokens()[0]; // OR use token/UUID flag
-  if (!caster) return ui.notifications.warn("Moonbeam caster not found.");
-
-  const item = caster.actor.items.find(i => i.name === "Moonbeam");
-  if (!item) return ui.notifications.warn("Moonbeam item not found on caster.");
-
-  // Call Midi-QOL full workflow with auto-processing
-  await MidiQOL.completeItemUse(item, {
-    showFullCard: false,
-    createWorkflow: true,
-    configureDialog: false
-  }, {
-    targetUuids: [token.document.uuid],
-    workflowOptions: {
-      autoRollAttack: false,
-      autoFastAttack: true,
-      autoRollDamage: "always",
-      autoFastDamage: true,
-      lateTargeting: false
-    }
-  });
+const spot = await mover.pickLocation({
+  origin: casterToken.center,
+  range: spell.system.range?.value || 120,
+  size: 2,
+  icon: spell.img,
+  label: "Moonbeam"
 });
+if (!spot) return;
 
-
-if (args[0].macroPass === "preActiveEffects" || args[0].tag === "OnUse") {
-  return await game.modules.get("ActiveAuras").api.AAHelpers.applyTemplate(args);
+const areaUuid = await mover.createArea({
+  kind: "save-damage",
+  name: areaName,
+  center: spot,
+  radius: 5,
+  top: 40,
+  color: "#cfe3ff",
+  triggers: ["enter", modern ? "turnEnd" : "turnStart"],
+  ability, dc, formula, damageType, onSave: "half",
+  concentration: concentration?.uuid
+});
+if (!areaUuid) ui.notifications.error("Moonbeam couldn't be placed. Is a GM logged in?");
 }

@@ -3,26 +3,6 @@
   "type": "consumable",
   "img": "icons/consumables/fruit/redcurrant-stem-red.webp",
   "flags": {
-    "core": {
-      "deleteAtTime": 13343486418
-    },
-    "itemacro": {
-      "macro": {
-        "data": {
-          "name": "Goodberry Use Macro",
-          "type": "script",
-          "scope": "global",
-          "command": "\n            // Goodberry healing logic\n            const targetActor = token?.actor || actor;\n            await MidiQOL.applyTokenDamage(\n              [{ damage: 1, type: \"healing\" }],\n              1,\n              new Set([token]),\n              args[0].item,\n              new Set()\n            );\n          "
-        }
-      }
-    },
-    "midi-qol": {
-      "onUseMacroName": "[postActiveEffects]ItemMacro",
-      "rollAttackPerTarget": "default",
-      "removeAttackDamageButtons": "default",
-      "itemCondition": "",
-      "effectCondition": ""
-    },
     "rest-recovery": {
       "type": "both",
       "hungerValue": 1,
@@ -41,22 +21,6 @@
     },
     "link-item-resource-5e": {
       "resource-link": ""
-    },
-    "midiProperties": {
-      "confirmTargets": "default",
-      "autoFailFriendly": false,
-      "autoSaveFriendly": false,
-      "critOther": false,
-      "offHandWeapon": false,
-      "magicdam": false,
-      "magiceffect": false,
-      "noConcentrationCheck": false,
-      "toggleEffect": false,
-      "ignoreTotalCover": false,
-      "idr": false,
-      "idi": false,
-      "idv": false,
-      "ida": false
     },
     "exportSource": {
       "world": "dividedecay",
@@ -80,95 +44,139 @@
       "denomination": "gp"
     },
     "uses": {
-      "value": 1,
       "max": "1",
-      "per": "charges",
-      "recovery": "",
-      "prompt": true,
-      "autoDestroy": true
+      "autoDestroy": true,
+      "spent": 0,
+      "recovery": []
     },
-    "actionType": "heal",
     "damage": {
-      "parts": [
-        [
-          "1",
+      "base": {
+        "number": null,
+        "denomination": null,
+        "bonus": "",
+        "types": [
           "healing"
-        ]
-      ],
-      "versatile": ""
-    },
-    "activation": {
-      "type": "action",
-      "cost": 1,
-      "condition": ""
+        ],
+        "custom": {
+          "enabled": true,
+          "formula": "1"
+        },
+        "scaling": {
+          "mode": "",
+          "number": null,
+          "formula": ""
+        },
+        "modifiers": []
+      },
+      "replace": false
     },
     "type": {
       "value": "food",
       "subtype": ""
     },
     "source": {
-      "custom": ""
+      "custom": "",
+      "revision": 1,
+      "rules": "2024"
     },
     "identified": true,
     "unidentified": {
       "description": ""
     },
-    "container": null,
-    "rarity": "",
     "attunement": "",
     "attuned": false,
     "equipped": false,
-    "duration": {
-      "value": "",
-      "units": ""
+    "properties": [],
+    "activities": {
+      "CDz8f481AC43HHHk": {
+        "type": "heal",
+        "name": "Eat",
+        "activation": {
+          "type": "action",
+          "value": 1,
+          "override": false
+        },
+        "consumption": {
+          "targets": [
+            {
+              "type": "itemUses",
+              "target": "",
+              "value": "1",
+              "scaling": {}
+            }
+          ],
+          "scaling": {
+            "allowed": false
+          },
+          "spellSlot": true
+        },
+        "healing": {
+          "custom": {
+            "enabled": true,
+            "formula": "1"
+          },
+          "types": [
+            "healing"
+          ],
+          "modifiers": [],
+          "scaling": {
+            "number": 1
+          }
+        },
+        "target": {
+          "affects": {
+            "type": "creature",
+            "count": "1",
+            "choice": false
+          },
+          "template": {
+            "contiguous": false,
+            "stationary": false,
+            "units": "ft"
+          },
+          "override": false,
+          "prompt": true
+        },
+        "_id": "CDz8f481AC43HHHk",
+        "img": null,
+        "sort": 0,
+        "behaviors": [],
+        "description": {
+          "value": ""
+        },
+        "duration": {
+          "units": "inst",
+          "expiry": null,
+          "concentration": false,
+          "override": false
+        },
+        "effects": [],
+        "flags": {},
+        "range": {
+          "units": "self",
+          "override": false
+        },
+        "uses": {
+          "spent": 0,
+          "recovery": []
+        },
+        "visibility": {
+          "level": {},
+          "requireAttunement": false,
+          "requireIdentification": false,
+          "requireMagic": false
+        }
+      }
     },
-    "cover": null,
-    "crewed": false,
-    "target": {
-      "value": "",
-      "width": null,
-      "units": "",
-      "type": "",
-      "prompt": true
-    },
-    "range": {
-      "value": null,
-      "long": null,
-      "units": ""
-    },
-    "consume": {
-      "type": "",
-      "target": null,
-      "amount": null,
-      "scale": false
-    },
-    "ability": "",
-    "attack": {
-      "bonus": "",
-      "flat": false
-    },
-    "chatFlavor": "",
-    "critical": {
-      "threshold": null,
-      "damage": ""
-    },
-    "enchantment": null,
-    "formula": "",
-    "save": {
-      "ability": "",
-      "dc": null,
-      "scaling": "spell"
-    },
-    "summons": null,
-    "magicalBonus": null,
-    "properties": []
+    "identifier": "goodberry-expires-in-24h",
+    "rarities": []
   },
   "effects": [],
   "folder": "EAni8pwiVaOhxDfL",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "3.3.1",
-    "coreVersion": "11.315",
+    "systemVersion": "6.0.6",
+    "coreVersion": "14.368",
     "createdTime": 1760884456558,
     "modifiedTime": 1760885243968,
     "lastModifiedBy": "UhN9yHkHKFbkQX8u"

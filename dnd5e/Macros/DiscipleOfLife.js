@@ -1,54 +1,33 @@
-// === Disciple of Life: Applies bonus healing (2 + spell level) ===
-// Works for all healing spells, even those without dice rolls
-// Requires Midi-QOL
+// Wrapped in a block so its own actor, token and item names don't clash with the ones Foundry passes to every macro.
+{
+// === Disciple of Life ===
+// Run this macro once after you log in (put it on your hotbar). Run it again to turn it off.
+// While it's on, when a character with a feature named "Disciple of Life" casts a spell of
+// 1st level or higher that restores hit points, the healing roll gets 2 + the spell's level
+// added, so each creature it heals regains that much more.
+// The bonus shows on dnd5e's healing card; apply the healing from the card as usual.
+// It runs in your browser only, so the cleric's player runs it.
+// No other modules needed.
 
-const token = canvas.tokens.get(args[0]?.tokenId);
-const actor = token?.actor;
-const item = actor?.items.get(args[0]?.item?._id);
-
-// Only continue for healing spells
-const actionType = item?.system?.actionType;
-if (!["heal", "temphp"].includes(actionType)) return;
-
-// Try to detect the spell level
-let spellLevel = args[0]?.workflow?.castData?.castLevel ?? args[0]?.spellLevel;
-
-// Ask the user if the level is missing or invalid
-if (!spellLevel || spellLevel < 1 || spellLevel > 9) {
-  const entered = await Dialog.prompt({
-    title: "Disciple of Life",
-    content: `<p>Enter the spell level (1–9):</p><input type="number" id="spellLevelInput" value="1" min="1" max="9" style="width: 100%;"/>`,
-    label: "Apply",
-    callback: html => parseInt(html.find("#spellLevelInput").val())
-  });
-  if (!entered || isNaN(entered) || entered < 1 || entered > 9) {
-    ui.notifications.warn("Invalid spell level. Bonus healing canceled.");
-    return;
-  }
-  spellLevel = entered;
+const KEY = "fmDiscipleOfLife";
+if (globalThis[KEY]) {
+  Hooks.off("dnd5e.preRollDamage", globalThis[KEY]);
+  delete globalThis[KEY];
+  return ui.notifications.info("Disciple of Life is off.");
 }
 
-// Calculate healing bonus
-const bonusHealing = 2 + spellLevel;
-console.log(`Disciple of Life: Healing +${bonusHealing} (2 + spell level ${spellLevel}).`);
+globalThis[KEY] = Hooks.on("dnd5e.preRollDamage", config => {
+  const spell = config.subject?.item;
+  const actor = spell?.actor;
+  if (!actor || spell.type !== "spell") return;
+  if (!actor.items.some(i => i.type === "feat" && i.name.toLowerCase() === "disciple of life")) return;
+  // The slot level: dnd5e keeps the spell's own level and stores how far it was upcast.
+  const level = spell.system.level + (Number(spell.getFlag("dnd5e", "scaling")) || 0);
+  if (!(level >= 1)) return;
+  const healing = (config.rolls ?? []).find(r => (r.options?.types ?? [r.options?.type]).includes("healing"));
+  if (!healing) return;
+  healing.parts.push(String(2 + level));
+});
 
-// Get valid healing targets
-const targets = Array.from(game.user.targets);
-if (!targets.length) {
-  ui.notifications.warn("No targets selected for Disciple of Life healing.");
-  return;
-}
-
-// Apply healing correctly
-for (const target of targets) {
-  const targetActor = target.actor;
-  const oldHP = targetActor.system.attributes.hp.value;
-  const maxHP = targetActor.system.attributes.hp.max;
-  const newHP = Math.clamped(oldHP + bonusHealing, 0, maxHP);
-  await targetActor.update({ "system.attributes.hp.value": newHP });
-
-  ChatMessage.create({
-    speaker: ChatMessage.getSpeaker({ actor }),
-    content: `<b>${actor.name}</b>'s <i>Disciple of Life</i> restores <b>${bonusHealing}</b> HP to <b>${target.name}</b>!`
-  });
+ui.notifications.info("Disciple of Life is on.");
 }

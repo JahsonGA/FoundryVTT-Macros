@@ -1,55 +1,69 @@
 /**
- * VORTEX WARP (ItemMacro version)
- * - Teleports allies directly
- * - Enemies get a CON save to resist; on a failed save they are teleported
- * - With no other target, the caster is teleported
- * - Shows the 90 ft range while you choose the destination
- * - Requires: Midi-QOL, Sequencer, JB2A, SocketLib, SocketLib Token Mover (1.1 or later)
+ * VORTEX WARP
+ * Select your token, target the creature to teleport (or nothing, to teleport yourself),
+ * and run this macro.
+ * - If your character has a spell named "Vortex Warp", it is cast first: choose the slot in
+ *   dnd5e's dialog. Each slot level above 2nd adds 30 feet to the range.
+ * - You, or an ally (a token with your disposition), are teleported without a save.
+ * - Any other creature makes a Constitution save against your spell save DC, and is
+ *   teleported only if it fails.
+ * - Pick the destination within range of you; right-click or Escape cancels.
+ * - Requires: Sequencer, JB2A, SocketLib, SocketLib Token Mover (1.1 or later), and a GM logged in
  * - Optional: PSFX for the sound
  * - Turn off Automated Animations for this spell, or the effect plays twice
- *
- * SETUP: Item Macro on the Vortex Warp spell, Midi-QOL On Use: "After Saving Throws".
  */
 
 const mover = game.modules.get("socketlib-token-mover")?.api;
 if (!mover) return ui.notifications.error("Vortex Warp needs SocketLib Token Mover 1.1 or later.");
 
-const casterToken = canvas.tokens.get(args[0]?.tokenId);
-if (!casterToken) return;
+const casterToken = (typeof token !== "undefined" ? token : null) ?? canvas.tokens.controlled[0];
+if (!casterToken?.actor) return ui.notifications.warn("Select your token first.");
+const caster = casterToken.actor;
 
-// === Determine teleport target ===
-let target = Array.from(args[0].failedSaves || [])[0];
+const targets = [...game.user.targets];
+if (targets.length > 1) return ui.notifications.warn("Target one creature, or none to teleport yourself.");
+let target = targets[0] ?? casterToken;
 
-// If no enemy failed, an ally target is teleported; an enemy that saved is not
-if (!target && args[0].targets?.size > 0) {
-  const possible = Array.from(args[0].targets)[0];
-  const isAlly = possible.document?.disposition === casterToken.document.disposition;
-  if (isAlly) {
-    target = possible;
-  } else {
-    ui.notifications.info(`${possible.name} succeeded on the save and is not teleported.`);
-    return;
+// === CAST THE SPELL (uses the slot) ===
+const spell = caster.items.find(i => i.type === "spell" && i.name === "Vortex Warp");
+let range = 90;
+let dc = caster.system.attributes.spell?.dc ?? caster.system.attributes.spelldc ?? 13;
+if (spell) {
+  const activity = spell.system.activities.find(a => a.type === "save") ?? [...spell.system.activities][0];
+  const cast = await activity?.use(
+    { subsequentActions: false, create: { measuredTemplate: false } },
+    { configure: true },
+    { create: true }
+  );
+  if (!cast) return;
+  const level = cast.message?.system?.level ?? spell.system.level;
+  range = (spell.system.range?.value || 90) + 30 * Math.max(0, level - spell.system.level);
+  dc = activity.save?.dc?.value ?? dc;
+}
+
+// === RANGE CHECK ===
+if (target !== casterToken && canvas.grid.measurePath([casterToken.center, target.center]).distance > range + 0.01) {
+  return ui.notifications.warn(`${target.name} is out of range (${range} ft).`);
+}
+
+// === SAVE: only a creature that isn't you or an ally ===
+const ally = target === casterToken || target.document.disposition === casterToken.document.disposition;
+if (!ally) {
+  const rolls = await target.actor.rollSavingThrow(
+    { ability: "con", target: dc }, { configure: false },
+    { data: { speaker: ChatMessage.getSpeaker({ token: target.document }), flavor: `Vortex Warp: Constitution save (DC ${dc})` } }
+  );
+  const save = Array.isArray(rolls) ? rolls[0] : rolls;
+  if (!save) return;
+  if (save.total >= dc) {
+    return ui.notifications.info(`${target.name} succeeded on the save and is not teleported.`);
   }
 }
 
-if (!target) {
-  target = casterToken;
-  ui.notifications.info("No target selected, so the caster is teleported.");
-}
-
-// Midi can pass a TokenDocument; we need the Token on the canvas
-target = target.object ?? canvas.tokens.get(target.id) ?? target;
-
-// === RANGE CHECK ===
-const distance = canvas.grid.measurePath([casterToken.center, target.center]).distance;
-if (distance > 90) {
-  return ui.notifications.warn(`${target.name} is out of range (90 ft).`);
-}
-
-// === CHOOSE DESTINATION (within 90 ft of the caster) ===
+// === CHOOSE DESTINATION (within range of the caster) ===
 const spot = await mover.pickLocation({
   origin: casterToken.center,
-  range: 90,
+  range,
   size: target.document.width,
   icon: target.document.texture?.src ?? "icons/magic/air/air-burst-spiral-purple.webp",
   label: "Vortex Warp destination"
